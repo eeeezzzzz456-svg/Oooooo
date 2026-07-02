@@ -1,0 +1,512 @@
+loadstring(game:HttpGet(("https://raw.githubusercontent.com/daucobonhi/Ui-Redz-V2/refs/heads/main/UiREDzV2.lua")))()
+
+local Window = MakeWindow({
+    Hub = {
+        Title = "🔫 Aimbot Pro",
+        Animation = "tiktok: Aimbot v4.0"
+    },
+    Key = {
+        KeySystem = false,
+        Title = "Key System",
+        Description = "",
+        KeyLink = "",
+        Keys = {"1234"},
+        Notifi = {
+            Notifications = true,
+            CorrectKey = "Running the Script...",
+            Incorrectkey = "The key is incorrect",
+            CopyKeyLink = "Copied to Clipboard"
+        }
+    }
+})
+
+MinimizeButton({
+    Image = "http://www.roblox.com/asset/?id=83190276951914",
+    Size = {60, 60},
+    Color = Color3.fromRGB(10, 10, 10),
+    Corner = true,
+    Stroke = false,
+    StrokeColor = Color3.fromRGB(255, 0, 0)
+})
+
+-- ==================== TẠO TAB ====================
+local TabAimbot = MakeTab({Name = "🔫 Aimbot"})
+
+-- ==================== BIẾN TOÀN CỤC ====================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local Camera = workspace.CurrentCamera
+local LocalPlayer = Players.LocalPlayer
+local VirtualUser = game:GetService("VirtualUser")
+local mouse = LocalPlayer:GetMouse()
+
+-- ==================== CẤU HÌNH ====================
+local Config = {
+    aimbotEnabled = false,
+    teamCheck = false,
+    wallCheck = false,
+    blatantMode = false,
+    smoothness = 0.2,
+    aimRadius = 150,
+    autoShoot = true,
+    shootKey = Enum.KeyCode.LeftControl,
+}
+
+local currentTarget = nil
+local targetUserId = nil
+local aimConnection = nil
+
+-- ==================== TẠO NÚT VÒNG TRÒN BÊN NGOÀI ====================
+local CircleGui = Instance.new("ScreenGui")
+CircleGui.Parent = game.CoreGui
+CircleGui.Name = "CircleToggleGui"
+CircleGui.ResetOnSpawn = false
+
+-- Nút chính (dịch xuống 4 phân)
+local CircleButton = Instance.new("Frame")
+CircleButton.Parent = CircleGui
+CircleButton.Size = UDim2.new(0, 60, 0, 60)
+CircleButton.Position = UDim2.new(0.02, 0, 0.5, -30 + 40)
+CircleButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+CircleButton.BackgroundTransparency = 0.2
+CircleButton.ZIndex = 10
+
+local Corner = Instance.new("UICorner")
+Corner.Parent = CircleButton
+Corner.CornerRadius = UDim.new(1, 0)
+
+-- Viền sáng
+local GlowBorder = Instance.new("Frame")
+GlowBorder.Parent = CircleButton
+GlowBorder.Size = UDim2.new(1.2, 0, 1.2, 0)
+GlowBorder.Position = UDim2.new(-0.1, 0, -0.1, 0)
+GlowBorder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+GlowBorder.BackgroundTransparency = 0.8
+GlowBorder.ZIndex = 9
+
+local BorderCorner = Instance.new("UICorner")
+BorderCorner.Parent = GlowBorder
+BorderCorner.CornerRadius = UDim.new(1, 0)
+
+-- Chữ trạng thái
+local StatusText = Instance.new("TextLabel")
+StatusText.Parent = CircleButton
+StatusText.Size = UDim2.new(1, 0, 1, 0)
+StatusText.BackgroundTransparency = 1
+StatusText.Text = "OFF"
+StatusText.TextColor3 = Color3.fromRGB(255, 255, 255)
+StatusText.Font = Enum.Font.GothamBold
+StatusText.TextSize = 14
+StatusText.TextScaled = true
+StatusText.ZIndex = 11
+
+-- Hiệu ứng Ripple
+local Ripple = Instance.new("Frame")
+Ripple.Parent = CircleButton
+Ripple.Size = UDim2.new(0, 0, 0, 0)
+Ripple.Position = UDim2.new(0.5, -30, 0.5, -30)
+Ripple.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+Ripple.BackgroundTransparency = 0.9
+Ripple.ZIndex = 8
+Ripple.Visible = false
+
+local RippleCorner = Instance.new("UICorner")
+RippleCorner.Parent = Ripple
+RippleCorner.CornerRadius = UDim.new(1, 0)
+
+-- Vòng tròn FOV (dịch xuống 4 phân)
+local FOVCircle = Instance.new("ImageLabel")
+FOVCircle.Parent = CircleGui
+FOVCircle.Size = UDim2.new(0, Config.aimRadius*2, 0, Config.aimRadius*2)
+FOVCircle.Position = UDim2.new(0.5, -Config.aimRadius, 0.5, -Config.aimRadius + 40)
+FOVCircle.BackgroundTransparency = 1
+FOVCircle.Image = "rbxassetid://3926305904"
+FOVCircle.ImageColor3 = Color3.fromRGB(255, 255, 255)
+FOVCircle.ImageTransparency = 0.9
+FOVCircle.Visible = false
+FOVCircle.ZIndex = 5
+
+-- Chấm tâm (dịch xuống 4 phân)
+local Dot = Instance.new("Frame")
+Dot.Parent = CircleGui
+Dot.Size = UDim2.new(0, 4, 0, 4)
+Dot.Position = UDim2.new(0.5, -2, 0.5, -2 + 40)
+Dot.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+Dot.BackgroundTransparency = 0.3
+Dot.Visible = false
+Dot.ZIndex = 6
+
+local DotCorner = Instance.new("UICorner")
+DotCorner.Parent = Dot
+DotCorner.CornerRadius = UDim.new(1, 0)
+
+-- Hàm Ripple
+local function playRipple()
+    Ripple.Visible = true
+    Ripple.Size = UDim2.new(0, 0, 0, 0)
+    Ripple.BackgroundTransparency = 0.7
+    
+    local tweenSize = TweenService:Create(Ripple, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+        Size = UDim2.new(0, 120, 0, 120),
+        BackgroundTransparency = 1
+    })
+    
+    tweenSize:Play()
+    tweenSize.Completed:Connect(function()
+        Ripple.Visible = false
+        Ripple.Size = UDim2.new(0, 0, 0, 0)
+    end)
+end
+
+-- ==================== HÀM CẬP NHẬT TRẠNG THÁI ====================
+local function updateAimbotState(state)
+    Config.aimbotEnabled = state
+    
+    if state then
+        CircleButton.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+        StatusText.Text = "ON"
+        GlowBorder.BackgroundTransparency = 0.5
+        GlowBorder.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+        FOVCircle.Visible = true
+        Dot.Visible = true
+        
+        if aimConnection then aimConnection:Disconnect() end
+        aimConnection = RunService.RenderStepped:Connect(AimbotLoop)
+    else
+        CircleButton.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+        StatusText.Text = "OFF"
+        GlowBorder.BackgroundTransparency = 0.8
+        GlowBorder.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+        FOVCircle.Visible = false
+        Dot.Visible = false
+        currentTarget = nil
+        targetUserId = nil
+        
+        if aimConnection then
+            aimConnection:Disconnect()
+            aimConnection = nil
+        end
+    end
+end
+
+-- Click nút tròn
+CircleButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        playRipple()
+        updateAimbotState(not Config.aimbotEnabled)
+    end
+end)
+
+-- ==================== HÀM BẮN ====================
+local function shoot()
+    if not currentTarget then return end
+    
+    local character = currentTarget.Character
+    if not character then 
+        currentTarget = nil
+        targetUserId = nil
+        return 
+    end
+    
+    local humanoid = character:FindFirstChild("Humanoid")
+    if not humanoid or humanoid.Health <= 0 then 
+        currentTarget = nil
+        targetUserId = nil
+        return 
+    end
+    
+    pcall(function()
+        VirtualUser:CaptureController()
+        VirtualUser:ClickButton2(Vector2.new(0, 0), Camera.CFrame.Position)
+    end)
+end
+
+-- ==================== HÀM AIMBOT CHÍNH ====================
+function AimbotLoop()
+    if not Config.aimbotEnabled or not Camera then 
+        currentTarget = nil
+        return 
+    end
+    
+    local closest = nil
+    local closestDist = Config.aimRadius
+    local viewportSize = Camera.ViewportSize
+    local centerScreen = Vector2.new(viewportSize.X / 2, viewportSize.Y / 2 + 40)
+    
+    -- Giữ mục tiêu cũ
+    if currentTarget and currentTarget.Character then
+        local humanoid = currentTarget.Character:FindFirstChild("Humanoid")
+        if humanoid and humanoid.Health > 0 then
+            local head = currentTarget.Character:FindFirstChild("Head")
+            if head then
+                local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                if onScreen then
+                    local dist = (Vector2.new(screenPos.X, screenPos.Y) - centerScreen).Magnitude
+                    if dist <= Config.aimRadius then
+                        closest = currentTarget
+                        closestDist = dist
+                    end
+                end
+            end
+        else
+            currentTarget = nil
+            targetUserId = nil
+        end
+    end
+    
+    -- Tìm mục tiêu mới
+    if not closest then
+        for _, player in pairs(Players:GetPlayers()) do
+            if player ~= LocalPlayer then
+                if Config.teamCheck and player.Team == LocalPlayer.Team then
+                    continue
+                end
+                
+                local character = player.Character
+                if character then
+                    local humanoid = character:FindFirstChild("Humanoid")
+                    if humanoid and humanoid.Health > 0 then
+                        local head = character:FindFirstChild("Head")
+                        if head then
+                            local screenPos, onScreen = Camera:WorldToViewportPoint(head.Position)
+                            if onScreen then
+                                local dist = (Vector2.new(screenPos.X, screenPos.Y) - centerScreen).Magnitude
+                                if dist < closestDist then
+                                    -- Wall Check
+                                    if Config.wallCheck then
+                                        local origin = Camera.CFrame.Position
+                                        local direction = (head.Position - origin).Unit * 1000
+                                        local params = RaycastParams.new()
+                                        params.FilterDescendantsInstances = {LocalPlayer.Character}
+                                        params.FilterType = Enum.RaycastFilterType.Blacklist
+                                        local result = workspace:Raycast(origin, direction, params)
+                                        if result and result.Instance:IsDescendantOf(character) then
+                                            closest = player
+                                            closestDist = dist
+                                        end
+                                    else
+                                        closest = player
+                                        closestDist = dist
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    
+    if closest and closest.Character then
+        currentTarget = closest
+        targetUserId = closest.UserId
+        
+        local head = closest.Character:FindFirstChild("Head")
+        if head then
+            local targetPos = head.Position
+            local viewportPoint = Camera:WorldToViewportPoint(targetPos)
+            local screenPos = Vector2.new(viewportPoint.X, viewportPoint.Y)
+            
+            if Config.blatantMode then
+                pcall(function()
+                    mouse.MoveTo(screenPos)
+                end)
+            else
+                local currentPos = Vector2.new(mouse.X, mouse.Y)
+                local newPos = currentPos:Lerp(screenPos, Config.smoothness)
+                pcall(function()
+                    mouse.MoveTo(newPos)
+                end)
+            end
+            
+            if Config.autoShoot then
+                shoot()
+            end
+            
+            FOVCircle.ImageColor3 = Color3.fromRGB(0, 255, 0)
+            Dot.BackgroundColor3 = Color3.fromRGB(0, 255, 0)
+        end
+    else
+        currentTarget = nil
+        targetUserId = nil
+        FOVCircle.ImageColor3 = Color3.fromRGB(255, 255, 255)
+        Dot.BackgroundColor3 = Color3.fromRGB(255, 0, 0)
+    end
+end
+
+-- ==================== TẠO UI TRONG TAB REDZ ====================
+
+-- Toggle Aimbot chính
+AddToggle(TabAimbot, {
+    Name = "🎯 Aimbot",
+    Default = false,
+    Callback = function(state)
+        updateAimbotState(state)
+    end
+})
+
+-- Team Check
+AddToggle(TabAimbot, {
+    Name = "👥 Team Check",
+    Default = false,
+    Callback = function(state)
+        Config.teamCheck = state
+    end
+})
+
+-- Wall Check
+AddToggle(TabAimbot, {
+    Name = "🧱 Wall Check",
+    Default = false,
+    Callback = function(state)
+        Config.wallCheck = state
+    end
+})
+
+-- Blatant Mode
+AddToggle(TabAimbot, {
+    Name = "⚡ Blatant Mode",
+    Default = false,
+    Callback = function(state)
+        Config.blatantMode = state
+    end
+})
+
+-- Auto Shoot
+AddToggle(TabAimbot, {
+    Name = "🔫 Auto Shoot",
+    Default = true,
+    Callback = function(state)
+        Config.autoShoot = state
+    end
+})
+
+-- FOV Radius
+AddSlider(TabAimbot, {
+    Name = "👁️ FOV Radius: 150",
+    Min = 50,
+    Max = 500,
+    Default = 150,
+    Float = false,
+    Callback = function(value)
+        Config.aimRadius = value
+        FOVCircle.Size = UDim2.new(0, value*2, 0, value*2)
+        FOVCircle.Position = UDim2.new(0.5, -value, 0.5, -value + 40)
+        
+        local sliderFrame = TabAimbot:FindFirstChild("Slider")
+        if sliderFrame then
+            local label = sliderFrame:FindFirstChild("TextLabel")
+            if label then
+                label.Text = "👁️ FOV Radius: " .. value
+            end
+        end
+    end
+})
+
+-- Smoothness
+AddSlider(TabAimbot, {
+    Name = "🔄 Smoothness: 0.2",
+    Min = 0,
+    Max = 1,
+    Default = 0.2,
+    Float = true,
+    Callback = function(value)
+        Config.smoothness = value
+        local sliderFrame = TabAimbot:FindFirstChild("Slider")
+        if sliderFrame then
+            local label = sliderFrame:FindFirstChild("TextLabel")
+            if label then
+                label.Text = "🔄 Smoothness: " .. string.format("%.1f", value)
+            end
+        end
+    end
+})
+
+-- Màu FOV
+AddDropdown(TabAimbot, {
+    Name = "🎨 Màu FOV",
+    Options = {"Xanh lá", "Đỏ", "Xanh dương", "Vàng", "Tím", "Trắng"},
+    Default = "Xanh lá",
+    Callback = function(value)
+        local colors = {
+            ["Xanh lá"] = Color3.fromRGB(0, 255, 0),
+            ["Đỏ"] = Color3.fromRGB(255, 0, 0),
+            ["Xanh dương"] = Color3.fromRGB(0, 0, 255),
+            ["Vàng"] = Color3.fromRGB(255, 255, 0),
+            ["Tím"] = Color3.fromRGB(255, 0, 255),
+            ["Trắng"] = Color3.fromRGB(255, 255, 255),
+        }
+        FOVCircle.ImageColor3 = colors[value]
+    end
+})
+
+-- Nút bắn thủ công
+AddButton(TabAimbot, {
+    Name = "🔫 Bắn Thủ Công (Ctrl)",
+    Callback = function()
+        if currentTarget then
+            shoot()
+        end
+    end
+})
+
+-- Nút Reset
+AddButton(TabAimbot, {
+    Name = "🔄 Reset Cài Đặt",
+    Callback = function()
+        Config.aimbotEnabled = false
+        Config.teamCheck = false
+        Config.wallCheck = false
+        Config.blatantMode = false
+        Config.smoothness = 0.2
+        Config.aimRadius = 150
+        Config.autoShoot = true
+        updateAimbotState(false)
+    end
+})
+
+-- Thông tin phím tắt
+AddLabel(TabAimbot, {
+    Name = "⌨️ Phím Z: Bật/Tắt Aimbot"
+})
+
+AddLabel(TabAimbot, {
+    Name = "⌨️ Phím Ctrl: Bắn Thủ Công"
+})
+
+AddLabel(TabAimbot, {
+    Name = "✅ Tương thích PC - Đã tối ưu"
+})
+
+AddLabel(TabAimbot, {
+    Name = "🔥 Version 4.0 - UI Redz"
+})
+
+-- ==================== PHÍM TẮT ====================
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+    
+    if input.KeyCode == Enum.KeyCode.Z then
+        updateAimbotState(not Config.aimbotEnabled)
+    end
+    
+    if input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
+        if Config.aimbotEnabled and currentTarget then
+            shoot()
+        end
+    end
+end)
+
+-- ==================== THEO DÕI NGƯỜI CHƠI RỜI ====================
+Players.PlayerRemoving:Connect(function(player)
+    if currentTarget and currentTarget.UserId == player.UserId then
+        currentTarget = nil
+        targetUserId = nil
+    end
+end)
+
+print("✅ Aimbot Pro - UI Redz loaded!")
+print("🎯 Press Z to toggle aimbot")
+print("🔫 Press Ctrl to manual shoot")
